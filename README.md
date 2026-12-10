@@ -10,6 +10,7 @@ Everything ships as one pacman package that installs under `/usr/lib`, so `pacma
 |---|---|---|
 | Wi-Fi MAC | The WCN6855 has no OTP address, so the kernel picks a random MAC on every boot | The MAC the kernel picks on the first boot is kept and applied from then on (udev rule). `WIFI_MAC` in `/etc/x13s-omarchy/addresses.conf` overrides it. |
 | Bluetooth address | The controller registers unconfigured, with no address | A random address is generated once and kept. A boot hook writes it into the device tree so the first setup configures the controller; with no hook run, `x13s-btaddr@.service` sets it with `btmgmt` after boot (see below). `BT_ADDR` in the same file overrides it. |
+| Fn keys | The embedded controller is missing from linux-omarchy's tree and driver, so mic mute (Fn+F4), F7-F12, Fn+PrtSc and Fn+Esc emit nothing | `patch-dtb-ec` boot hook adds the EC node (enables `i2c8`, `embedded-controller@28`), and the `x13s-ec` DKMS module from the linux-x13s tree binds to it (`lenovo,thinkpad-x13s-ec`) |
 | Lid | s2idle hangs at entry on 7.3 | logind ignores the lid switch, so closing it only locks (Omarchy's lid binding) |
 | Camera | Works once per boot unless camss stays powered | tmpfiles rule holds `camss` runtime PM on |
 | Virtual webcam | Apps without PipeWire camera support need a V4L2 device | `/dev/video34` (v4l2loopback), fed from libcamera only while you run `x13s-webcam on`; software debayering keeps the CPU busy, so it is off by default |
@@ -25,6 +26,10 @@ To use your own, such as the ones Windows had, put them in `/etc/x13s-omarchy/ad
 WIFI_MAC=02:00:00:00:00:01
 BT_ADDR=02:00:00:00:00:02
 ```
+
+## Fn keys
+
+`dkms/x13s-ec` is the X13s part of Steev Klimaszewski's and Sebastian Reichel's ThinkPad EC driver from the linux-x13s 7.0 tree (GPL-2.0), built by DKMS for each installed kernel. The in-kernel `lenovo-thinkpad-t14s` driver only knows the T14s. It reports the keys as `KEY_MICMUTE` (Fn+F4, with the mute LED), `KEY_SWITCHVIDEOMODE` (F7), `KEY_RFKILL` (F8), `KEY_PHONE`, `KEY_SUSPEND`, `KEY_FAVORITES`, `KEY_SYSRQ` (Fn+PrtSc) and `KEY_FN_ESC`, and drives the keyboard backlight. After installing, run `sudo omarchy-boot-rebuild` and reboot; the module loads on its own once the node exists. A newer linux-omarchy that describes the EC itself is left alone by the hook.
 
 ## Webcam
 

@@ -1,10 +1,12 @@
 _hook=/etc/boot/hooks/pre.d/30-x13s-omarchy-dtb
+_hook_ec=/etc/boot/hooks/pre.d/31-x13s-omarchy-ec-dtb
 
 post_install() {
   # Omarchy runs the executables in this directory before it builds a boot image, so the
   # device tree is patched again after every kernel update.
   mkdir -p /etc/boot/hooks/pre.d
   ln -sfn /usr/lib/x13s-omarchy/patch-dtb "$_hook"
+  ln -sfn /usr/lib/x13s-omarchy/patch-dtb-ec "$_hook_ec"
   echo ":: x13s-omarchy: run 'sudo omarchy-boot-rebuild' once. That writes the Bluetooth address into the X13s"
   echo "   device tree (a random one is generated and kept on first use). Without it the btmgmt fallback sets it after boot."
   echo "   Addresses are kept in /var/lib/x13s-omarchy/addresses.conf; /etc/x13s-omarchy/addresses.conf overrides them."
@@ -13,10 +15,11 @@ post_install() {
 post_upgrade() {
   mkdir -p /etc/boot/hooks/pre.d
   ln -sfn /usr/lib/x13s-omarchy/patch-dtb "$_hook"
+  ln -sfn /usr/lib/x13s-omarchy/patch-dtb-ec "$_hook_ec"
 }
 
 post_remove() {
-  rm -f "$_hook"
+  rm -f "$_hook" "$_hook_ec"
   echo ":: x13s-omarchy: the kept addresses stay in /var/lib/x13s-omarchy so a reinstall gets the same ones."
   echo "   The device tree keeps the Bluetooth address until the next linux-omarchy-dtbs update."
   echo "   To restore the stock tree now: sudo pacman -S linux-omarchy-dtbs && sudo omarchy-boot-rebuild"

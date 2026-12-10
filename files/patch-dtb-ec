@@ -1,0 +1,67 @@
+#!/bin/bash
+# Boot pre-hook (root): add the ThinkPad X13s embedded controller to the device tree, so the
+# x13s-ec module (DKMS) can bind and report the Fn keys (mic mute, F7-F12, Fn+PrtSc, Fn+Esc).
+# linux-omarchy's tree has the i2c8 controller disabled and no EC node under it.
+#
+# Same rules as patch-dtb: runs before every boot image build, touches only what it adds,
+# leaves the tree alone when anything looks wrong, and always exits 0.
+
+dtb=${X13S_DTB:-/boot/dtbs/linux-omarchy/qcom/sc8280xp-lenovo-thinkpad-x13s.dtb}
+i2c=/soc@0/geniqup@ac0000/i2c@a80000
+tlmm=/soc@0/pinctrl@f100000
+ec=$i2c/embedded-controller@28
+
+if [[ -n ${HOOK_CALLER:-} && $HOOK_CALLER != "limine-mkinitcpio-install" && $HOOK_CALLER != "omarchy-boot-rebuild" ]]; then
+  exit 0
+fi
+
+warn() { echo "x13s-omarchy: $*" >&2; exit 0; }
+
+[[ -f $dtb ]] || exit 0
+for t in fdtput fdtget dtc; do
+  command -v "$t" >/dev/null || warn "$t is missing (package dtc), embedded controller not added"
+done
+
+work=$(mktemp) || exit 0
+trap 'rm -f "$work"' EXIT
+cp "$dtb" "$work" || exit 0
+
+# Only the X13s tree with the expected controller and pin controller.
+[[ $(fdtget -t s "$work" "$i2c" compatible 2>/dev/null) == "qcom,geni-i2c" ]] || warn "no i2c@a80000 in $dtb, embedded controller not added"
+[[ $(fdtget -t s "$work" "$tlmm" compatible 2>/dev/null) == qcom,sc8280xp-tlmm* ]] || warn "no sc8280xp pin controller in $dtb, embedded controller not added"
+
+# A tree that already describes the EC (a newer linux-omarchy) is left as it is.
+if fdtget -t s "$work" "$ec" compatible >/dev/null 2>&1; then
+  exit 0
+fi
+
+tlmm_ph=$(fdtget -t u "$work" "$tlmm" phandle 2>/dev/null) || warn "pin controller has no phandle, embedded controller not added"
+max_ph=$(dtc -I dtb -O dts "$work" 2>/dev/null | grep -oE 'phandle = <0x[0-9a-f]+>' | grep -oE '0x[0-9a-f]+' | while read -r h; do echo $((h)); done | sort -n | tail -n1)
+[[ $max_ph =~ ^[0-9]+$ ]] || warn "could not pick a free phandle, embedded controller not added"
+pin_ph=$((max_ph + 1))
+
+# Everything is written to the scratch copy; the real tree is only replaced after it reads back.
+# fdtput with -t x and no value writes an empty flag property (bias-disable, wakeup-source).
+fdtput -t s "$work" "$i2c" status okay &&
+fdtput -t u "$work" "$i2c" clock-frequency 400000 &&
+fdtput -c "$work" "$tlmm/ec-int-n-state" &&
+fdtput -t u "$work" "$tlmm/ec-int-n-state" phandle "$pin_ph" &&
+fdtput -t s "$work" "$tlmm/ec-int-n-state" pins gpio176 &&
+fdtput -t s "$work" "$tlmm/ec-int-n-state" function gpio &&
+fdtput -t x "$work" "$tlmm/ec-int-n-state" bias-disable &&
+fdtput -c "$work" "$ec" &&
+fdtput -t s "$work" "$ec" compatible lenovo,thinkpad-x13s-ec &&
+fdtput -t u "$work" "$ec" reg 40 &&
+fdtput -t u "$work" "$ec" interrupts-extended "$tlmm_ph" 176 8 &&
+fdtput -t u "$work" "$ec" pinctrl-0 "$pin_ph" &&
+fdtput -t s "$work" "$ec" pinctrl-names default || warn "fdtput failed, device tree left alone"
+
+[[ $(fdtget -t s "$work" "$ec" compatible 2>/dev/null) == "lenovo,thinkpad-x13s-ec" ]] || warn "the patched tree did not read back, device tree left alone"
+[[ $(fdtget -t s "$work" "$i2c" status 2>/dev/null) == okay ]] || warn "i2c8 did not read back as enabled, device tree left alone"
+
+if cmp -s "$work" "$dtb"; then
+  exit 0
+fi
+install -m 0644 "$work" "$dtb" || warn "could not write $dtb"
+echo "x13s-omarchy: embedded controller added to the X13s device tree"
+exit 0

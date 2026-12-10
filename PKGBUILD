@@ -1,7 +1,7 @@
 # Maintainer: ericsandu
 pkgname=x13s-omarchy
-pkgver=1.3.2
-pkgrel=3
+pkgver=1.3.3
+pkgrel=1
 pkgdesc='ThinkPad X13s (SC8280XP) machine fixes for Omarchy: pinned Wi-Fi/BT addresses, lid, camera, modem, virtual webcam'
 arch=('aarch64')
 url='https://github.com/ericsandu/x13s-omarchy'

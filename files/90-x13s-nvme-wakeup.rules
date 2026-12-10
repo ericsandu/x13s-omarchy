@@ -1,8 +1,9 @@
 # Keep the NVMe's PCIe link powered during system sleep.
 #
 # The Qualcomm PCIe host (pcie-qcom/dwc) cuts the link and PHY power on system suspend whenever
-# every device below it is in D3hot (the 7.0 tree has the same code, but suspend worked there). The X13s NVMe then never comes back cleanly on
-# resume and the machine hangs or reboots (the dwc host logs "Timeout waiting for L2 entry!").
+# every device below it is in D3hot (the 7.0 tree has the same code, but suspend worked there). With that link down the X13s hangs or resets on
+# resume. Tested: wakeup disabled hangs, enabled resumes. The "Timeout waiting for L2 entry!"
+# line is not specific to this: it is logged for the Wi-Fi controller on every suspend.
 # The host leaves the link alone when a wakeup-enabled endpoint cannot signal PME from D3cold,
 # which is true of this NVMe (it advertises no PME at all). Enabling wakeup on it is therefore
 # a switch for "do not power this link down", not a wake source: it cannot raise a PME.

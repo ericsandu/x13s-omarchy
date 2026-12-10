@@ -1,0 +1,7 @@
+#!/bin/bash
+# Called by udev with the interface name. Sets WIFI_MAC from the config, if given.
+conf=/etc/x13s-omarchy/addresses.conf
+[[ -r $conf ]] || exit 0
+source "$conf"
+[[ -n ${WIFI_MAC:-} ]] || exit 0
+exec /usr/bin/ip link set dev "$1" address "$WIFI_MAC"

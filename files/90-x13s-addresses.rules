@@ -1,0 +1,7 @@
+# The X13s WCN6855 has no OTP addresses: the kernel picks a random Wi-Fi MAC each boot
+# and leaves Bluetooth unconfigured. Pin the addresses from /etc/x13s-omarchy/addresses.conf
+# (nothing happens when that file is absent).
+ACTION=="add", SUBSYSTEM=="net", DRIVERS=="ath11k_pci", RUN+="/usr/lib/x13s-omarchy/set-wifi-mac $name"
+ACTION=="add", SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="host", \
+  ENV{DEVPATH}=="*/serial[0-9]*/serial[0-9]*/bluetooth/hci[0-9]*", \
+  TAG+="systemd", ENV{SYSTEMD_WANTS}+="x13s-btaddr@%k.service"

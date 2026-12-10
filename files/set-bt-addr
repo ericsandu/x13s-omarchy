@@ -1,0 +1,9 @@
+#!/bin/bash
+# Called by x13s-btaddr@.service with the controller's hci name. Sets BT_ADDR from the config.
+conf=/etc/x13s-omarchy/addresses.conf
+[[ -r $conf ]] || exit 0
+source "$conf"
+[[ -n ${BT_ADDR:-} ]] || exit 0
+# The controller registers unconfigured; give the serial/QCA setup time to settle.
+sleep 5
+yes | /usr/bin/btmgmt -i "$1" public-addr "$BT_ADDR"

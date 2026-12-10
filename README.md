@@ -30,6 +30,8 @@ BT_ADDR=02:00:00:00:00:02
 
 PipeWire already offers the camera to apps that use it (browsers through the portal, for example). For apps that only read V4L2 (Zoom, Discord, OBS), `x13s-webcam on` starts a user service that feeds the camera into `/dev/video34`, shown as "x13s". `x13s-webcam off` stops it; `toggle` and `status` also work. Size and rate come from `/etc/x13s-omarchy/webcam.conf` (`WEBCAM_WIDTH`, `WEBCAM_HEIGHT`, `WEBCAM_FPS`); the default is 1280x720 at 30 fps. libcamera debayers on the CPU: about 13 % of one core at 720p and 26 % at 1080p on an X13s, which is why nothing runs until you ask.
 
+`camss` itself stays powered all the time (tmpfiles rule) and must: after its first power-down on `linux-omarchy` 7.3.6 it cannot power up again (`titan_top_gdsc status stuck at 'off'`, `Failed to power up pipeline: -110`, then an SMMU context fault if the driver is reloaded), and only a reboot recovers the camera. Do not set its `power/control` to `auto`.
+
 ## Install
 
 ```bash

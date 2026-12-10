@@ -41,9 +41,9 @@ cp -r out-<pkgrel>/base bases/<krel>    # then bump pkgrel in qcom-iris-va-dkms/
 builds the patched module in `out-<pkgrel>/qcom-iris.ko`. `sudo ./swap-iris.sh patched` loads that module until the next
 reboot (or `sudo ./swap-iris.sh stock`), so a new patch is tested before it goes into the package.
 
-Known gap: once the DKMS module is installed, the stock module moves to `/var/lib/dkms/qcom-iris-va/original_module/`.
-`prepare-iris-src.sh` looks there; `build.sh` does not yet. A DKMS rebuild for a kernel that already has the module therefore
-fails closed and keeps the installed module.
+Once the DKMS module is installed, DKMS moves the stock module to `/var/lib/dkms/qcom-iris-va/original_module/<krel>/`.
+`build.sh` (from pkgrel 2) and `prepare-iris-src.sh` look there too, so a DKMS rebuild for a kernel that already has the
+module still finds the stock module to check the base against.
 
 ## TODO: hardware encode
 

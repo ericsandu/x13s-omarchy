@@ -6,7 +6,7 @@
 # Removing the package restores the stock module.
 pkgname=qcom-iris-va-dkms
 pkgver=0.1
-pkgrel=1
+pkgrel=2
 pkgdesc='Qualcomm Iris video driver with decode-order and VA-API patches (X13s, DKMS)'
 arch=('aarch64')
 license=('GPL-2.0-only')

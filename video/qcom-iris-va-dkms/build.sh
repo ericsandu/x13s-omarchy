@@ -10,7 +10,10 @@ set -euo pipefail
 kver=${1:?kernel version}
 here=$(cd "$(dirname "$0")" && pwd)
 kdir=/usr/lib/modules/$kver
-stock=$(find "$kdir/kernel/drivers/media/platform/qcom/iris" -name 'qcom-iris.ko*' | head -1)
+stock=$(find "$kdir/kernel/drivers/media/platform/qcom/iris" -name 'qcom-iris.ko*' 2>/dev/null | head -1)
+# Once DKMS has installed its own build for this kernel, the stock module lives in original_module/.
+[[ -n $stock ]] || stock=$(find "/var/lib/dkms/qcom-iris-va/original_module/$kver" -name 'qcom-iris.ko*' \
+  ! -name '*.origin' 2>/dev/null | head -1)
 [[ -n $stock ]] || { echo "no stock qcom-iris in $kver" >&2; exit 1; }
 
 disasm() { objdump -d "$1" | sed 's/^ *[0-9a-f]*://; s/<[^>]*>//g' | grep -v 'file format' | md5sum | cut -d' ' -f1; }

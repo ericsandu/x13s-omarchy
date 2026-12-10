@@ -9,7 +9,7 @@ Everything ships as one pacman package that installs under `/usr/lib`, so `pacma
 | Area | Problem | Fix |
 |---|---|---|
 | Wi-Fi MAC | The WCN6855 has no OTP address, so the kernel picks a random MAC on every boot | udev rule sets `WIFI_MAC` from `/etc/x13s-omarchy/addresses.conf` |
-| Bluetooth | The controller registers unconfigured, with no address | `x13s-btaddr@.service` sets `BT_ADDR` from the same file, once bluetoothd is up and the first setup has had 30 s to settle. Setting it sooner makes the kernel re-run setup on live firmware, and the controller then loops on hardware errors (`crash the soc to collect controller dump`) |
+| Bluetooth | The controller registers unconfigured, with no address | `x13s-btaddr@.service` sets `BT_ADDR` from the same file, after bluetoothd is up and 30 s after the controller appears (see below) |
 | Lid | s2idle hangs at entry on 7.3 | logind ignores the lid switch, so closing it only locks (Omarchy's lid binding) |
 | Camera | Works once per boot unless camss stays powered | tmpfiles rule holds `camss` runtime PM on |
 | Virtual webcam | Apps need a V4L2 device fed from libcamera | `/dev/video34` through v4l2loopback (`v4l2loopback-dkms`) |
@@ -31,6 +31,12 @@ sudoedit /etc/x13s-omarchy/addresses.conf   # then reboot
 ```
 
 Take a snapper snapshot before installing (`sudo snapper -c root create -d "x13s-omarchy"`). Use addresses that are unique on your network, never one copied from another device.
+
+## Bluetooth address timing
+
+Setting the address makes the kernel set the controller up a second time. On one cold boot with `linux-omarchy` 7.3.6, doing that 5 s after the controller appeared left the WCN6855 in a loop: the second setup logged `unexpected event for opcode` with garbage opcodes and `Failed to send TLV segment (-110)`, then every later setup ended in a hardware-error event and the driver crashed the chip on purpose (`crash the soc to collect controller dump`, about every 3.5 s). `bluetoothd` reported `Not Powered`, and disabling devcoredump did not stop it.
+
+I could not reproduce it afterwards. Re-probing the serial device at runtime and setting the address after 0, 1, 3, 5, 10 and 30 s, with bluetoothd running or stopped, was clean every time, and so was the real udev-to-systemd chain. A later cold boot with the 30 s wait was clean as well. So the wait is a precaution that worked on the boots tried, not a proven fix, and the root cause is unknown. If you see the loop, `echo serial0-0 | sudo tee /sys/bus/serial/drivers/hci_uart_qca/unbind` and then `.../bind` re-probes the controller without a reboot.
 
 ## Boot configuration (not packaged)
 

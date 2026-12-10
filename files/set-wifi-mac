@@ -1,7 +1,14 @@
 #!/bin/bash
-# Called by udev with the interface name. Sets WIFI_MAC from the config, if given.
-conf=/etc/x13s-omarchy/addresses.conf
-[[ -r $conf ]] || exit 0
-source "$conf"
-[[ -n ${WIFI_MAC:-} ]] || exit 0
-exec /usr/bin/ip link set dev "$1" address "$WIFI_MAC"
+# Called by udev with the interface name. Applies the Wi-Fi MAC. When none is configured,
+# keeps the one the kernel picked on this boot, so it is the same one from now on.
+source "${X13S_LIB:-/usr/lib/x13s-omarchy}/addresses.sh"
+x13s_load
+
+if [[ -z $WIFI_MAC ]]; then
+  current=$(< "${X13S_SYSNET:-/sys/class/net}/$1/address") || exit 0
+  [[ $current =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || exit 0
+  x13s_keep WIFI_MAC "${current^^}"
+  exit 0
+fi
+
+exec "${X13S_IP:-/usr/bin/ip}" link set dev "$1" address "$WIFI_MAC"

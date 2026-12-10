@@ -1,7 +1,7 @@
 # Maintainer: ericsandu
 pkgname=x13s-omarchy
 pkgver=1
-pkgrel=2
+pkgrel=3
 pkgdesc='ThinkPad X13s (SC8280XP) machine fixes for Omarchy: pinned Wi-Fi/BT addresses, lid, camera, modem, virtual webcam'
 arch=('aarch64')
 url='https://github.com/ericsandu/x13s-omarchy'
@@ -21,6 +21,7 @@ package() {
   install -Dm644 "$f/x13s-v4l2loopback.conf" "$pkgdir/usr/lib/modprobe.d/x13s-v4l2loopback.conf"
   install -Dm755 "$f/set-wifi-mac" "$pkgdir/usr/lib/x13s-omarchy/set-wifi-mac"
   install -Dm755 "$f/set-bt-addr" "$pkgdir/usr/lib/x13s-omarchy/set-bt-addr"
+  install -Dm644 "$f/addresses.sh" "$pkgdir/usr/lib/x13s-omarchy/addresses.sh"
   install -Dm755 "$f/patch-dtb" "$pkgdir/usr/lib/x13s-omarchy/patch-dtb"
   install -Dm644 "$f/addresses.conf.example" "$pkgdir/usr/share/x13s-omarchy/addresses.conf.example"
   install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

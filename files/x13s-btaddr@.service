@@ -1,7 +1,6 @@
 [Unit]
 Description=Set the X13s Bluetooth public address on %I
 After=bluetooth.service
-ConditionPathExists=/etc/x13s-omarchy/addresses.conf
 
 [Service]
 Type=oneshot

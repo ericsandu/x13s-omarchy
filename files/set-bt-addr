@@ -1,20 +1,22 @@
 #!/bin/bash
-# Called by x13s-btaddr@.service with the controller's hci name. Sets BT_ADDR from the config.
-conf=/etc/x13s-omarchy/addresses.conf
-[[ -r $conf ]] || exit 0
-source "$conf"
-[[ -n ${BT_ADDR:-} ]] || exit 0
-# With the address in the device tree (patch-dtb) the controller is configured by its first
-# setup and there is nothing to do.
-if [[ -n $(find /proc/device-tree/soc@0 -maxdepth 4 -name local-bd-address -print -quit 2>/dev/null) ]]; then
+# Called by x13s-btaddr@.service with the controller's hci name. Fallback for when the address
+# is not in the device tree (see patch-dtb): sets BT_ADDR with btmgmt after boot.
+source "${X13S_LIB:-/usr/lib/x13s-omarchy}/addresses.sh"
+
+# With the address in the device tree the controller is configured by its first setup and
+# there is nothing to do.
+if [[ -n $(find "${X13S_DT:-/proc/device-tree}/soc@0" -maxdepth 4 -name local-bd-address -print -quit 2>/dev/null) ]]; then
   exit 0
 fi
+
+x13s_ensure_bt_addr || exit 0
+
 # Setting the address makes the kernel set the controller up a second time. Doing that
-# while the first setup is still settling sends the QCA WCN6855 into a hardware-error
-# loop on linux-omarchy 7.3: wait for bluetoothd, then give the first setup time to finish.
-for ((i = 0; i < 60; i++)); do
+# while the first setup was still settling sent the QCA WCN6855 into a hardware-error
+# loop once on linux-omarchy 7.3: wait for bluetoothd, then give the first setup time to finish.
+for ((i = 0; i < ${X13S_WAIT_BLUETOOTHD:-60}; i++)); do
   systemctl is-active --quiet bluetooth.service && break
   sleep 1
 done
-sleep 30
-yes | /usr/bin/btmgmt -i "$1" public-addr "$BT_ADDR"
+sleep "${X13S_SETTLE:-30}"
+yes | "${X13S_BTMGMT:-/usr/bin/btmgmt}" -i "$1" public-addr "$BT_ADDR"

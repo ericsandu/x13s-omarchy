@@ -1,5 +1,9 @@
-# Copy to /etc/x13s-omarchy/addresses.conf and edit. Leave a line out to keep the kernel's default.
-# Use addresses that are unique on your network. A Wi-Fi MAC must be locally valid; a
-# Bluetooth address should come from your own range, never one copied from another device.
+# Optional. Copy to /etc/x13s-omarchy/addresses.conf to choose the addresses yourself.
+#
+# Without this file the package keeps what it finds the first time it runs, in
+# /var/lib/x13s-omarchy/addresses.conf: the Wi-Fi MAC the kernel picked that boot, and a random
+# Bluetooth address it generates once. Package updates never change them. Lines here win over them.
+#
+# Use addresses that are unique on your network. Never copy another device's.
 #WIFI_MAC=02:00:00:00:00:01
 #BT_ADDR=02:00:00:00:00:02

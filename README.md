@@ -8,14 +8,23 @@ Everything ships as one pacman package that installs under `/usr/lib`, so `pacma
 
 | Area | Problem | Fix |
 |---|---|---|
-| Wi-Fi MAC | The WCN6855 has no OTP address, so the kernel picks a random MAC on every boot | udev rule sets `WIFI_MAC` from `/etc/x13s-omarchy/addresses.conf` |
-| Bluetooth | The controller registers unconfigured, with no address | `BT_ADDR` from the same file goes into the device tree through a boot hook, so the first setup configures the controller. With no hook run, `x13s-btaddr@.service` sets it with `btmgmt` after boot (see below) |
+| Wi-Fi MAC | The WCN6855 has no OTP address, so the kernel picks a random MAC on every boot | The MAC the kernel picks on the first boot is kept and applied from then on (udev rule). `WIFI_MAC` in `/etc/x13s-omarchy/addresses.conf` overrides it. |
+| Bluetooth address | The controller registers unconfigured, with no address | A random address is generated once and kept. A boot hook writes it into the device tree so the first setup configures the controller; with no hook run, `x13s-btaddr@.service` sets it with `btmgmt` after boot (see below). `BT_ADDR` in the same file overrides it. |
 | Lid | s2idle hangs at entry on 7.3 | logind ignores the lid switch, so closing it only locks (Omarchy's lid binding) |
 | Camera | Works once per boot unless camss stays powered | tmpfiles rule holds `camss` runtime PM on |
 | Virtual webcam | Apps need a V4L2 device fed from libcamera | `/dev/video34` through v4l2loopback (`v4l2loopback-dkms`) |
 | Modem | The Foxconn X55 (`105b:e0c3`) needs the FCC unlock | link into ModemManager's `fcc-unlock.d` (needs `modemmanager`) |
 
-Both addresses are optional. With no `addresses.conf`, the rule and the service do nothing.
+## Addresses
+
+Nothing needs configuring. The first time a helper runs it keeps its address in `/var/lib/x13s-omarchy/addresses.conf`, a file the package does not own, so updates and reinstalls keep the same addresses and DHCP reservations and Bluetooth pairings survive them. The Wi-Fi MAC kept is the one the kernel assigned on that boot. The Bluetooth address is random, with the locally-administered bit set and the multicast bit clear. A Bluetooth address that was never IEEE-assigned works but is not a registered one.
+
+To use your own, such as the ones Windows had, put them in `/etc/x13s-omarchy/addresses.conf`; lines there win:
+
+```
+WIFI_MAC=02:00:00:00:00:01
+BT_ADDR=02:00:00:00:00:02
+```
 
 ## Install
 
@@ -25,18 +34,16 @@ cd x13s-omarchy
 makepkg -f
 sudo pacman -U x13s-omarchy-*.pkg.tar.*
 
-sudo install -d /etc/x13s-omarchy
-sudo cp /usr/share/x13s-omarchy/addresses.conf.example /etc/x13s-omarchy/addresses.conf
-sudoedit /etc/x13s-omarchy/addresses.conf   # then reboot
+sudo omarchy-boot-rebuild   # writes the Bluetooth address into the device tree; then reboot
 ```
 
-Take a snapper snapshot before installing (`sudo snapper -c root create -d "x13s-omarchy"`). Use addresses that are unique on your network, never one copied from another device.
+Take a snapper snapshot before installing (`sudo snapper -c root create -d "x13s-omarchy"`).
 
 ## Bluetooth address
 
 The WCN6855 has no persistent address and starts unconfigured. Every X13s guide (Debian on aarch64-laptops.github.io, Arch Linux ARM) sets it after boot with a udev rule that starts a service running `sleep 5 && btmgmt public-addr ...`. This package does that as a fallback, and avoids it when it can: `/usr/lib/x13s-omarchy/patch-dtb` is linked into `/etc/boot/hooks/pre.d`, which Omarchy runs before every boot image build. It writes `local-bd-address` into the X13s device tree (`/boot/dtbs/linux-omarchy/qcom/sc8280xp-lenovo-thinkpad-x13s.dtb`), so the kernel configures the controller during its first setup. No second setup, no delay, and `x13s-btaddr@.service` does nothing when the property is there.
 
-Set `BT_ADDR` in `/etc/x13s-omarchy/addresses.conf`, then run `sudo omarchy-boot-rebuild`. The hook patches the tree again after a kernel update replaces it, never stops an image build, and only touches one property. `sudo pacman -S linux-omarchy-dtbs && sudo omarchy-boot-rebuild` restores the stock tree.
+Run `sudo omarchy-boot-rebuild` once after installing. The hook patches the tree again after a kernel update replaces it, never stops an image build, and only touches one property. `sudo pacman -S linux-omarchy-dtbs && sudo omarchy-boot-rebuild` restores the stock tree.
 
 ### Fallback timing
 

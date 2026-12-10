@@ -7,7 +7,7 @@
 # /etc/boot/hooks/pre.d before it builds a boot image, so the tree is patched again after
 # every kernel update that replaces it. This hook never stops an image build: it always exits 0.
 
-conf=${X13S_ADDRESSES:-/etc/x13s-omarchy/addresses.conf}
+source "${X13S_LIB:-/usr/lib/x13s-omarchy}/addresses.sh"
 dtb=${X13S_DTB:-/boot/dtbs/linux-omarchy/qcom/sc8280xp-lenovo-thinkpad-x13s.dtb}
 node=/soc@0/geniqup@9c0000/serial@988000/bluetooth
 
@@ -18,22 +18,22 @@ fi
 
 warn() { echo "x13s-omarchy: $*" >&2; exit 0; }
 
-[[ -r $conf ]] || exit 0
-source "$conf"
-[[ -n ${BT_ADDR:-} ]] || exit 0
-[[ $BT_ADDR =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || warn "BT_ADDR in $conf is not an address, device tree left alone"
 [[ -f $dtb ]] || exit 0
 command -v fdtput >/dev/null || warn "dtc is not installed, so the Bluetooth address stays with btmgmt"
+
+work=$(mktemp) || exit 0
+trap 'rm -f "$work"' EXIT
+cp "$dtb" "$work" || exit 0
+[[ $(fdtget -t s "$work" "$node" compatible 2>/dev/null) == "qcom,wcn6855-bt" ]] || warn "no WCN6855 Bluetooth node in $dtb, left alone"
+
+# Yours, the one kept from an earlier run, or a new random one that is kept from now on.
+x13s_ensure_bt_addr || warn "could not get a Bluetooth address, device tree left alone"
+[[ $BT_ADDR =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || warn "BT_ADDR ($BT_ADDR) is not an address, device tree left alone"
 
 IFS=: read -ra octets <<<"${BT_ADDR,,}"
 bytes=()
 for ((i = 5; i >= 0; i--)); do bytes+=("0x${octets[i]}"); done
 
-work=$(mktemp) || exit 0
-trap 'rm -f "$work"' EXIT
-cp "$dtb" "$work" || exit 0
-
-[[ $(fdtget -t s "$work" "$node" compatible 2>/dev/null) == "qcom,wcn6855-bt" ]] || warn "no WCN6855 Bluetooth node in $dtb, left alone"
 fdtput -t bx "$work" "$node" local-bd-address "${bytes[@]}" || warn "fdtput failed, device tree left alone"
 
 got=$(fdtget -t bx "$work" "$node" local-bd-address 2>/dev/null)

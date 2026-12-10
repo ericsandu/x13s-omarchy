@@ -1,0 +1,62 @@
+#!/bin/bash
+# systemd-sleep hook: take the X13s modem (Foxconn T99W175, MHI over PCIe) off the bus before system
+# sleep and bring it back after.
+#
+# On linux-omarchy 7.3 the PCIe host powers the modem's link down in sleep while mhi-pci-generic is
+# still bound ("Failed to move to state SHUTDOWN Process from: M3", "pciehp: Card not present") and
+# ModemManager loses the modem until reboot. Removing it first makes MHI shut it down cleanly.
+# After resume the modem has been power cycled and shows up in its bootloader mode (105b:e0c1),
+# which no driver binds; removing that device and rescanning once more gets the mission-mode
+# device (105b:e0c3) that mhi-pci-generic takes. That is done in the background, because the modem
+# needs several seconds and resume must not wait for it.
+#
+# Called by systemd-sleep as: x13s-modem-sleep pre|post suspend|hibernate|hybrid-sleep|suspend-then-hibernate
+# and, from itself, as: x13s-modem-sleep recover
+drivers=${X13S_MHI_DRIVER_DIR:-/sys/bus/pci/drivers/mhi-pci-generic}
+rescan=${X13S_PCI_RESCAN:-/sys/bus/pci/rescan}
+devices=${X13S_PCI_DEVICES:-/sys/bus/pci/devices}
+
+bound() { compgen -G "$drivers/????:??:??.?" >/dev/null; }
+
+case $1 in
+  pre)
+    for dev in "$drivers"/????:??:??.?; do
+      [[ -e $dev/remove ]] || continue
+      echo 1 > "$dev/remove" 2>/dev/null
+    done
+    ;;
+  post)
+    echo 1 > "$rescan" 2>/dev/null
+    systemd-run --quiet --no-block --collect --unit=x13s-modem-resume "$0" recover 2>/dev/null
+    ;;
+  recover)
+    # The modem cold boots after resume: a stale mission-mode device first, then, about 35 s
+    # later, the bootloader device 105b:e0c1. Resetting it any earlier (a test did, 5 s after
+    # resume) catches it mid-boot and ends in "firmware crashed" and a hard reset. So only a
+    # device that has sat in bootloader mode for settle seconds is touched, at most three times.
+    settle=${X13S_MODEM_SETTLE:-10}
+    seen=0
+    resets=0
+    for ((i = 0; i < ${X13S_MODEM_WAIT:-100}; i++)); do
+      sleep 3
+      bound && exit 0
+      boot=
+      for dev in "$devices"/*; do
+        [[ $(< "$dev/vendor") == 0x105b && $(< "$dev/device") == 0xe0c1 && ! -e $dev/driver ]] && boot=$dev
+      done
+      if [[ -z $boot ]]; then
+        seen=0
+        continue
+      fi
+      ((seen)) || seen=$SECONDS
+      ((SECONDS - seen >= settle)) || continue
+      ((resets++ < 3)) || exit 0
+      echo 1 > "$boot/remove" 2>/dev/null
+      sleep 2
+      echo 1 > "$rescan" 2>/dev/null
+      seen=0
+      sleep 10
+    done
+    ;;
+esac
+exit 0

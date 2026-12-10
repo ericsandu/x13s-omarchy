@@ -1,7 +1,7 @@
 # Maintainer: ericsandu
 pkgname=x13s-omarchy
-pkgver=1.3.0
-pkgrel=1
+pkgver=1.3.2
+pkgrel=3
 pkgdesc='ThinkPad X13s (SC8280XP) machine fixes for Omarchy: pinned Wi-Fi/BT addresses, lid, camera, modem, virtual webcam'
 arch=('aarch64')
 url='https://github.com/ericsandu/x13s-omarchy'
@@ -18,6 +18,7 @@ package() {
   install -Dm644 "$f/x13s-btaddr@.service" "$pkgdir/usr/lib/systemd/system/x13s-btaddr@.service"
   install -Dm644 "$f/90-x13s-lid.conf" "$pkgdir/usr/lib/systemd/logind.conf.d/90-x13s-lid.conf"
   install -Dm644 "$f/90-x13s-nvme-wakeup.rules" "$pkgdir/usr/lib/udev/rules.d/90-x13s-nvme-wakeup.rules"
+  install -Dm755 "$f/x13s-modem-sleep" "$pkgdir/usr/lib/systemd/system-sleep/x13s-modem-sleep"
   install -Dm644 "$f/90-x13s-sysrq.conf" "$pkgdir/usr/lib/sysctl.d/90-x13s-sysrq.conf"
   install -Dm644 "$f/x13s-camss.conf" "$pkgdir/usr/lib/tmpfiles.d/x13s-camss.conf"
   install -Dm644 "$f/x13s-v4l2loopback.conf" "$pkgdir/usr/lib/modprobe.d/x13s-v4l2loopback.conf"

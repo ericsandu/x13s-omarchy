@@ -9,7 +9,7 @@ Everything ships as one pacman package that installs under `/usr/lib`, so `pacma
 | Area | Problem | Fix |
 |---|---|---|
 | Wi-Fi MAC | The WCN6855 has no OTP address, so the kernel picks a random MAC on every boot | udev rule sets `WIFI_MAC` from `/etc/x13s-omarchy/addresses.conf` |
-| Bluetooth | The controller registers unconfigured, with no address | `x13s-btaddr@.service` sets `BT_ADDR` from the same file, after bluetoothd is up and 30 s after the controller appears (see below) |
+| Bluetooth | The controller registers unconfigured, with no address | `BT_ADDR` from the same file goes into the device tree through a boot hook, so the first setup configures the controller. With no hook run, `x13s-btaddr@.service` sets it with `btmgmt` after boot (see below) |
 | Lid | s2idle hangs at entry on 7.3 | logind ignores the lid switch, so closing it only locks (Omarchy's lid binding) |
 | Camera | Works once per boot unless camss stays powered | tmpfiles rule holds `camss` runtime PM on |
 | Virtual webcam | Apps need a V4L2 device fed from libcamera | `/dev/video34` through v4l2loopback (`v4l2loopback-dkms`) |
@@ -32,7 +32,13 @@ sudoedit /etc/x13s-omarchy/addresses.conf   # then reboot
 
 Take a snapper snapshot before installing (`sudo snapper -c root create -d "x13s-omarchy"`). Use addresses that are unique on your network, never one copied from another device.
 
-## Bluetooth address timing
+## Bluetooth address
+
+The WCN6855 has no persistent address and starts unconfigured. Every X13s guide (Debian on aarch64-laptops.github.io, Arch Linux ARM) sets it after boot with a udev rule that starts a service running `sleep 5 && btmgmt public-addr ...`. This package does that as a fallback, and avoids it when it can: `/usr/lib/x13s-omarchy/patch-dtb` is linked into `/etc/boot/hooks/pre.d`, which Omarchy runs before every boot image build. It writes `local-bd-address` into the X13s device tree (`/boot/dtbs/linux-omarchy/qcom/sc8280xp-lenovo-thinkpad-x13s.dtb`), so the kernel configures the controller during its first setup. No second setup, no delay, and `x13s-btaddr@.service` does nothing when the property is there.
+
+Set `BT_ADDR` in `/etc/x13s-omarchy/addresses.conf`, then run `sudo omarchy-boot-rebuild`. The hook patches the tree again after a kernel update replaces it, never stops an image build, and only touches one property. `sudo pacman -S linux-omarchy-dtbs && sudo omarchy-boot-rebuild` restores the stock tree.
+
+### Fallback timing
 
 Setting the address makes the kernel set the controller up a second time. On one cold boot with `linux-omarchy` 7.3.6, doing that 5 s after the controller appeared left the WCN6855 in a loop: the second setup logged `unexpected event for opcode` with garbage opcodes and `Failed to send TLV segment (-110)`, then every later setup ended in a hardware-error event and the driver crashed the chip on purpose (`crash the soc to collect controller dump`, about every 3.5 s). `bluetoothd` reported `Not Powered`, and disabling devcoredump did not stop it.
 

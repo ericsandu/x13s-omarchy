@@ -1,0 +1,21 @@
+_hook=/etc/boot/hooks/pre.d/30-x13s-omarchy-dtb
+
+post_install() {
+  # Omarchy runs the executables in this directory before it builds a boot image, so the
+  # device tree is patched again after every kernel update.
+  mkdir -p /etc/boot/hooks/pre.d
+  ln -sfn /usr/lib/x13s-omarchy/patch-dtb "$_hook"
+  echo ":: x13s-omarchy: put BT_ADDR in /etc/x13s-omarchy/addresses.conf, then run: sudo omarchy-boot-rebuild"
+  echo "   That writes the address into the X13s device tree; without it the btmgmt fallback sets it after boot."
+}
+
+post_upgrade() {
+  mkdir -p /etc/boot/hooks/pre.d
+  ln -sfn /usr/lib/x13s-omarchy/patch-dtb "$_hook"
+}
+
+post_remove() {
+  rm -f "$_hook"
+  echo ":: x13s-omarchy: the device tree keeps the address until the next linux-omarchy-dtbs update."
+  echo "   To restore the stock tree now: sudo pacman -S linux-omarchy-dtbs && sudo omarchy-boot-rebuild"
+}

@@ -1,12 +1,13 @@
 # Maintainer: ericsandu
 pkgname=x13s-omarchy
 pkgver=1
-pkgrel=1
+pkgrel=2
 pkgdesc='ThinkPad X13s (SC8280XP) machine fixes for Omarchy: pinned Wi-Fi/BT addresses, lid, camera, modem, virtual webcam'
 arch=('aarch64')
 url='https://github.com/ericsandu/x13s-omarchy'
 license=('MIT')
-depends=('systemd' 'bluez-utils' 'iproute2')
+depends=('systemd' 'bluez-utils' 'iproute2' 'dtc')
+install=x13s-omarchy.install
 optdepends=('modemmanager: WWAN modem (ships the FCC unlock link for 105b:e0c3)'
             'v4l2loopback-dkms: virtual webcam on /dev/video34')
 conflicts=('x13s-omarchy-local')
@@ -20,6 +21,7 @@ package() {
   install -Dm644 "$f/x13s-v4l2loopback.conf" "$pkgdir/usr/lib/modprobe.d/x13s-v4l2loopback.conf"
   install -Dm755 "$f/set-wifi-mac" "$pkgdir/usr/lib/x13s-omarchy/set-wifi-mac"
   install -Dm755 "$f/set-bt-addr" "$pkgdir/usr/lib/x13s-omarchy/set-bt-addr"
+  install -Dm755 "$f/patch-dtb" "$pkgdir/usr/lib/x13s-omarchy/patch-dtb"
   install -Dm644 "$f/addresses.conf.example" "$pkgdir/usr/share/x13s-omarchy/addresses.conf.example"
   install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   # ModemManager also reads FCC unlock links from /usr/lib/ModemManager/fcc-unlock.d.

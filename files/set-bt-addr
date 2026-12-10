@@ -4,6 +4,11 @@ conf=/etc/x13s-omarchy/addresses.conf
 [[ -r $conf ]] || exit 0
 source "$conf"
 [[ -n ${BT_ADDR:-} ]] || exit 0
+# With the address in the device tree (patch-dtb) the controller is configured by its first
+# setup and there is nothing to do.
+if [[ -n $(find /proc/device-tree/soc@0 -maxdepth 4 -name local-bd-address -print -quit 2>/dev/null) ]]; then
+  exit 0
+fi
 # Setting the address makes the kernel set the controller up a second time. Doing that
 # while the first setup is still settling sends the QCA WCN6855 into a hardware-error
 # loop on linux-omarchy 7.3: wait for bluetoothd, then give the first setup time to finish.

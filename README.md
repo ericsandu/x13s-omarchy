@@ -15,6 +15,7 @@ Everything ships as one pacman package that installs under `/usr/lib`, so `pacma
 | Camera | Works once per boot unless camss stays powered | tmpfiles rule holds `camss` runtime PM on |
 | Virtual webcam | Apps without PipeWire camera support need a V4L2 device | `/dev/video34` (v4l2loopback), fed from libcamera only while you run `x13s-webcam on`; software debayering keeps the CPU busy, so it is off by default |
 | Modem | The Foxconn X55 (`105b:e0c3`) needs the FCC unlock | link into ModemManager's `fcc-unlock.d` (needs `modemmanager`) |
+| Video decode | Apps log `vaInitialize failed` and decode in software: no VA-API backend exists for the Iris block, and the VA driver needs iris patches that upstream only has for HFI gen2 | Two separate packages in [`video/`](video/README.md): `qcom-iris-va-dkms` (patched `qcom-iris`, gen1 port) and `qcom-va-driver` (decode only). Not part of `x13s-omarchy` itself |
 
 ## Addresses
 
@@ -65,6 +66,14 @@ Run `sudo omarchy-boot-rebuild` once after installing. The hook patches the tree
 Setting the address makes the kernel set the controller up a second time. On one cold boot with `linux-omarchy` 7.3.6, doing that 5 s after the controller appeared left the WCN6855 in a loop: the second setup logged `unexpected event for opcode` with garbage opcodes and `Failed to send TLV segment (-110)`, then every later setup ended in a hardware-error event and the driver crashed the chip on purpose (`crash the soc to collect controller dump`, about every 3.5 s). `bluetoothd` reported `Not Powered`, and disabling devcoredump did not stop it.
 
 I could not reproduce it afterwards. Re-probing the serial device at runtime and setting the address after 0, 1, 3, 5, 10 and 30 s, with bluetoothd running or stopped, was clean every time, and so was the real udev-to-systemd chain. A later cold boot with the 30 s wait was clean as well. So the wait is a precaution that worked on the boots tried, not a proven fix, and the root cause is unknown. If you see the loop, `echo serial0-0 | sudo tee /sys/bus/serial/drivers/hci_uart_qca/unbind` and then `.../bind` re-probes the controller without a reboot.
+
+## Hardware video decode
+
+H.264, HEVC and VP9 decode through VA-API, bit-exact with software decoding. Build and install the two packages in [`video/`](video/README.md). Hardware **encode** is switched off: it hard-resets the X13s.
+
+## TODO
+
+- [ ] Hardware video encode. The iris encoder resets the SoC as soon as the engine runs its first frame. Kept off until the cause is found; attempts, results and next ideas: [docs/iris-encoder-reset.md](docs/iris-encoder-reset.md).
 
 ## Boot configuration (not packaged)
 

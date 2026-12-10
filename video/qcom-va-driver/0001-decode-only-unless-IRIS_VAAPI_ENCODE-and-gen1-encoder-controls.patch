@@ -1,0 +1,106 @@
+diff --git i/src/backend.cpp w/src/backend.cpp
+index 7dc7ee2..d831d24 100644
+--- i/src/backend.cpp
++++ w/src/backend.cpp
+@@ -96,6 +96,7 @@ static bool encode_supported(const Driver &d, VAProfile p, VAEntrypoint e) {
+             p == VAProfileH264High || p == VAProfileHEVCMain ||
+             (p == VAProfileHEVCMain10 && d.encoder_main10));
+ }
++static bool encoder_cqp = true; // set at init from the encoder controls
+ static unsigned encode_attribute(VAConfigAttribType type, VAProfile profile) {
+     (void)profile; // HEVC attributes are only available in libva >= 1.13.
+     switch (type) {
+@@ -125,7 +126,7 @@ static unsigned encode_attribute(VAConfigAttribType type, VAProfile profile) {
+         // Main10 encoding takes P010 only; Iris has no 8-bit to Main10 path.
+         return profile == VAProfileHEVCMain10 ? VA_RT_FORMAT_YUV420_10 : VA_RT_FORMAT_YUV420;
+     case VAConfigAttribRateControl:
+-        return VA_RC_CQP | VA_RC_CBR | VA_RC_VBR;
++        return (encoder_cqp ? VA_RC_CQP : 0u) | VA_RC_CBR | VA_RC_VBR;
+     case VAConfigAttribEncPackedHeaders:
+         return VA_ENC_PACKED_HEADER_NONE;
+     case VAConfigAttribEncInterlaced:
+@@ -336,7 +337,7 @@ API(
+     check((supported(d, p) && e == VAEntrypointVLD) || vpp_supported(p, e) ||
+               encode_supported(d, p, e),
+           "unsupported entrypoint", VA_STATUS_ERROR_UNSUPPORTED_ENTRYPOINT);
+-    Config config{p, e, VA_RC_CQP}; check(id, "null config ID", VA_STATUS_ERROR_INVALID_PARAMETER);
++    Config config{p, e, encoder_cqp ? unsigned(VA_RC_CQP) : unsigned(VA_RC_VBR)}; check(id, "null config ID", VA_STATUS_ERROR_INVALID_PARAMETER);
+     for (int i = 0; i < count; ++i) {
+         if (e == VAEntrypointEncSlice) {
+             const auto type = attrs[i].type;
+@@ -1210,9 +1211,15 @@ extern "C" VAStatus __vaDriverInit_1_0(VADriverContextP ctx) {
+     try {
+         auto d = std::make_unique<Driver>();
+         d->device = find_device(d->av1);
+-        d->encoder_device = find_encoder_device();
++        // Encoding reset the X13s (SC8280XP, HFI gen1) during testing, so the encoder
++        // stays untouched unless IRIS_VAAPI_ENCODE=1 is set explicitly.
++        if (const char *enc = std::getenv("IRIS_VAAPI_ENCODE"); enc && !strcmp(enc, "1"))
++            d->encoder_device = find_encoder_device();
+         d->encoder_main10 =
+             !d->encoder_device.empty() && encoder_supports_main10(d->encoder_device);
++        d->encoder_cqp =
++            d->encoder_device.empty() || encoder_supports_cqp(d->encoder_device);
++        encoder_cqp = d->encoder_cqp;
+         ctx->version_major = VA_MAJOR_VERSION;
+         ctx->version_minor = VA_MINOR_VERSION;
+         ctx->max_profiles = 9;
+diff --git i/src/encoder.cpp w/src/encoder.cpp
+index 07d1e02..dad5c06 100644
+--- i/src/encoder.cpp
++++ w/src/encoder.cpp
+@@ -250,6 +250,21 @@ std::string find_encoder_device() {
+     return {};
+ }
+ 
++bool encoder_has_control(int fd, unsigned id) {
++    v4l2_queryctrl query{};
++    query.id = id;
++    return !call(fd, VIDIOC_QUERYCTRL, &query) && !(query.flags & V4L2_CTRL_FLAG_DISABLED);
++}
++bool encoder_supports_cqp(const std::string &device) {
++    int fd = open(device.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
++    if (fd < 0)
++        return false;
++    bool found = encoder_has_control(fd, V4L2_CID_MPEG_VIDEO_H264_I_FRAME_QP) &&
++                 encoder_has_control(fd, V4L2_CID_MPEG_VIDEO_H264_P_FRAME_QP);
++    close(fd);
++    trace("encoder %s constant QP %s", device.c_str(), found ? "supported" : "unsupported");
++    return found;
++}
+ bool encoder_supports_main10(const std::string &device) {
+     // Iris lists raw formats for the coded format selected on CAPTURE, so
+     // select HEVC before looking for P010 (V4L2 stateful encoder interface).
+@@ -719,7 +734,9 @@ Encoder::Encoder(const std::string &device, unsigned width, unsigned height, VAP
+                                                         ? V4L2_MPEG_VIDEO_BITRATE_MODE_CBR
+                                                         : V4L2_MPEG_VIDEO_BITRATE_MODE_VBR);
+         e.control(V4L2_CID_MPEG_VIDEO_BITRATE, s.bitrate);
+-        e.control(V4L2_CID_MPEG_VIDEO_BITRATE_PEAK, s.peak_bitrate);
++        // HFI gen1 Iris has no peak bitrate control; its VBR uses the target only.
++        if (encoder_has_control(e.fd, V4L2_CID_MPEG_VIDEO_BITRATE_PEAK))
++            e.control(V4L2_CID_MPEG_VIDEO_BITRATE_PEAK, s.peak_bitrate);
+     }
+     e.control(s.hevc ? V4L2_CID_MPEG_VIDEO_HEVC_MIN_QP : V4L2_CID_MPEG_VIDEO_H264_MIN_QP, s.min_qp);
+     e.control(s.hevc ? V4L2_CID_MPEG_VIDEO_HEVC_MAX_QP : V4L2_CID_MPEG_VIDEO_H264_MAX_QP, s.max_qp);
+diff --git i/src/internal.hpp w/src/internal.hpp
+index 4c15c84..63d290b 100644
+--- i/src/internal.hpp
++++ w/src/internal.hpp
+@@ -246,6 +246,9 @@ class Decoder {
+ std::string find_device(bool &av1);
+ std::string find_encoder_device();
+ bool encoder_supports_main10(const std::string &device);
++// HFI gen1 Iris has no I/P frame QP controls, so no constant-QP mode.
++bool encoder_supports_cqp(const std::string &device);
++bool encoder_has_control(int fd, unsigned id);
+ struct EncodePicture {
+     VAEncPictureParameterBufferH264 params{};
+     VAEncPictureParameterBufferHEVC hevc_params{};
+@@ -354,6 +357,7 @@ struct Driver {
+     bool av1 = false;
+     std::string encoder_device;
+     bool encoder_main10 = false; // Iris accepts P010 input for HEVC encoding.
++    bool encoder_cqp = true;     // Iris exposes I/P frame QP controls (not on HFI gen1).
+     uint32_t next_id = 1;
+     std::map<uint32_t, Config> configs;
+     std::map<uint32_t, std::shared_ptr<Context>> contexts;

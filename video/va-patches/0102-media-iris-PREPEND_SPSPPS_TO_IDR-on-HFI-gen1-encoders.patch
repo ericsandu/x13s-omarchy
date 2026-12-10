@@ -1,0 +1,37 @@
+diff --git i/drivers/media/platform/qcom/iris/iris_ctrls.c w/drivers/media/platform/qcom/iris/iris_ctrls.c
+index 78028d6c4..76ff67237 100644
+--- i/drivers/media/platform/qcom/iris/iris_ctrls.c
++++ w/drivers/media/platform/qcom/iris/iris_ctrls.c
+@@ -619,11 +619,13 @@ int iris_set_profile_level_gen1(struct iris_inst *inst, enum platform_inst_fw_ca
+ int iris_set_header_mode_gen1(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id)
+ {
+ 	const struct iris_hfi_session_ops *hfi_ops = inst->hfi_session_ops;
++	u32 prepend_sps_pps = inst->fw_caps[PREPEND_SPSPPS_TO_IDR].value;
+ 	u32 header_mode = inst->fw_caps[cap_id].value;
+ 	u32 hfi_id = inst->fw_caps[cap_id].hfi_id;
+ 	u32 hfi_val;
+ 
+-	if (header_mode == V4L2_MPEG_VIDEO_HEADER_MODE_SEPARATE)
++	/* Gen1 firmware emits the sequence header with every sync frame when enabled. */
++	if (header_mode == V4L2_MPEG_VIDEO_HEADER_MODE_SEPARATE && !prepend_sps_pps)
+ 		hfi_val = 0;
+ 	else
+ 		hfi_val = 1;
+diff --git i/drivers/media/platform/qcom/iris/iris_hfi_gen1.c w/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
+index 76e413ada..941be73ed 100644
+--- i/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
++++ w/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
+@@ -143,6 +143,13 @@ static const struct platform_inst_fw_cap inst_fw_cap_sm8250_enc[] = {
+ 		.flags = CAP_FLAG_OUTPUT_PORT | CAP_FLAG_MENU,
+ 		.set = iris_set_header_mode_gen1,
+ 	},
++	{
++		.cap_id = PREPEND_SPSPPS_TO_IDR,
++		.min = 0,
++		.max = 1,
++		.step_or_mask = 1,
++		.value = 0,
++	},
+ 	{
+ 		.cap_id = BITRATE,
+ 		.min = BITRATE_MIN,

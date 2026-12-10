@@ -1,0 +1,39 @@
+# Local build of radxa-pkg/qcom-va-driver for the X13s (SC8280XP Iris).
+# Differs from upstream packaging/arch: pinned git commit, CDSP VPP disabled
+# (no qcom-fastrpc/ghc/Hexagon SDK), no GStreamer environment files.
+# Needs the patched qcom-iris module (../qcom-iris-va-dkms); on a stock
+# module every decode fails with "Iris decode-order patch required" and apps
+# fall back to software decoding.
+# 0001: decode only. Encoder discovery runs only with IRIS_VAAPI_ENCODE=1, because
+# VA-API encode tests coincided with hard resets on the X13s (HFI gen1 firmware).
+pkgname=qcom-va-driver
+pkgver=1.2.0.r3392309
+pkgrel=2
+_commit=3392309c00ac7bbae5911f8691c99a3e11535ad5
+pkgdesc='VA-API backend for Qualcomm Iris stateful V4L2 M2M (X13s local build, no CDSP)'
+arch=('aarch64')
+url='https://github.com/radxa-pkg/qcom-va-driver'
+license=('MIT')
+depends=('glibc' 'gcc-libs' 'libva' 'libdrm' 'mesa' 'libglvnd' 'vulkan-icd-loader' 'vulkan-freedreno')
+makedepends=('git' 'meson' 'ninja' 'vulkan-headers' 'glslang')
+provides=('libva-v4l2')
+conflicts=('libva-v4l2')
+source=("$pkgname::git+https://github.com/radxa-pkg/qcom-va-driver.git#commit=$_commit"
+        0001-decode-only-unless-IRIS_VAAPI_ENCODE-and-gen1-encoder-controls.patch)
+sha256sums=('SKIP' 'SKIP')
+
+prepare() {
+  git -C "$pkgname" apply "$srcdir/0001-decode-only-unless-IRIS_VAAPI_ENCODE-and-gen1-encoder-controls.patch"
+}
+
+build() {
+  rm -rf build
+  arch-meson "$pkgname" build \
+    -Dgpu_copy=enabled -Dcdsp_vpp=disabled -Dvulkan_vpp=enabled
+  meson compile -C build
+}
+
+package() {
+  DESTDIR="$pkgdir" meson install -C build --no-rebuild
+  install -Dm644 "$pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

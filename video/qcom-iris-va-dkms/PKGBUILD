@@ -1,0 +1,30 @@
+# qcom-iris with the VA-API patches, for the X13s (SC8280XP, HFI gen1 firmware).
+# Sources: ../bases/<krel>/ (verified unpatched iris source per kernel) and ../va-patches.
+# New kernel: ../prepare-iris-src.sh <krel> <omarchy-pkgs commit> ../out-<pkgrel>, copy
+# out-<pkgrel>/base to ../bases/<krel>, then makepkg -f (bump pkgrel).
+# Decode only: no encoder patch belongs in ../va-patches (see ../../docs/iris-encoder-reset.md).
+# Removing the package restores the stock module.
+pkgname=qcom-iris-va-dkms
+pkgver=0.1
+pkgrel=1
+pkgdesc='Qualcomm Iris video driver with decode-order and VA-API patches (X13s, DKMS)'
+arch=('aarch64')
+license=('GPL-2.0-only')
+depends=('dkms' 'binutils' 'zstd' 'patch')
+optdepends=('qcom-va-driver: the VA-API backend that needs these patches')
+
+package() {
+  local dst="$pkgdir/usr/src/qcom-iris-va-$pkgver" here="$startdir" base n=0
+  install -d "$dst/bases" "$dst/patches"
+  for base in "$here"/../bases/*/; do
+    [[ -d $base ]] || continue
+    cp -r "$base" "$dst/bases/$(basename "$base")"
+    find "$dst/bases" \( -name '*.o' -o -name '*.ko' -o -name '*.mod*' -o -name '.*.cmd' \
+      -o -name 'Module.symvers' -o -name 'modules.order' \) -delete
+    n=$((n + 1))
+  done
+  (( n > 0 )) || { echo "no bases in ../bases" >&2; return 1; }
+  install -m644 "$here"/../va-patches/*.patch "$dst/patches/"
+  install -m755 "$here/build.sh" "$dst/build.sh"
+  sed "s/@PKGVER@/$pkgver/" "$here/dkms.conf" >"$dst/dkms.conf"
+}

@@ -4,6 +4,12 @@ conf=/etc/x13s-omarchy/addresses.conf
 [[ -r $conf ]] || exit 0
 source "$conf"
 [[ -n ${BT_ADDR:-} ]] || exit 0
-# The controller registers unconfigured; give the serial/QCA setup time to settle.
-sleep 5
+# Setting the address makes the kernel set the controller up a second time. Doing that
+# while the first setup is still settling sends the QCA WCN6855 into a hardware-error
+# loop on linux-omarchy 7.3: wait for bluetoothd, then give the first setup time to finish.
+for ((i = 0; i < 60; i++)); do
+  systemctl is-active --quiet bluetooth.service && break
+  sleep 1
+done
+sleep 30
 yes | /usr/bin/btmgmt -i "$1" public-addr "$BT_ADDR"

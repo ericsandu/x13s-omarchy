@@ -5,4 +5,5 @@ ConditionPathExists=/etc/x13s-omarchy/addresses.conf
 
 [Service]
 Type=oneshot
+TimeoutStartSec=150
 ExecStart=/usr/lib/x13s-omarchy/set-bt-addr %I

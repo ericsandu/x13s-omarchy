@@ -9,7 +9,7 @@ Everything ships as one pacman package that installs under `/usr/lib`, so `pacma
 | Area | Problem | Fix |
 |---|---|---|
 | Wi-Fi MAC | The WCN6855 has no OTP address, so the kernel picks a random MAC on every boot | udev rule sets `WIFI_MAC` from `/etc/x13s-omarchy/addresses.conf` |
-| Bluetooth | The controller registers unconfigured, with no address | `x13s-btaddr@.service` sets `BT_ADDR` from the same file |
+| Bluetooth | The controller registers unconfigured, with no address | `x13s-btaddr@.service` sets `BT_ADDR` from the same file, once bluetoothd is up and the first setup has had 30 s to settle. Setting it sooner makes the kernel re-run setup on live firmware, and the controller then loops on hardware errors (`crash the soc to collect controller dump`) |
 | Lid | s2idle hangs at entry on 7.3 | logind ignores the lid switch, so closing it only locks (Omarchy's lid binding) |
 | Camera | Works once per boot unless camss stays powered | tmpfiles rule holds `camss` runtime PM on |
 | Virtual webcam | Apps need a V4L2 device fed from libcamera | `/dev/video34` through v4l2loopback (`v4l2loopback-dkms`) |

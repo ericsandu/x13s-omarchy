@@ -1,0 +1,33 @@
+#!/bin/bash
+# x13s-webcam on|off|toggle|status
+# Starts or stops the bridge that turns the camera into a V4L2 webcam (/dev/video34) for
+# apps that cannot use PipeWire's camera. It is off by default because it keeps the CPU busy.
+unit=x13s-webcam.service
+device=${WEBCAM_DEVICE:-/dev/video34}
+
+active() { systemctl --user is-active --quiet "$unit"; }
+
+case ${1:-status} in
+  on|start)
+    active && { echo "x13s-webcam: already on"; exit 0; }
+    [[ -e $device ]] || { echo "x13s-webcam: $device is missing; load the module: sudo modprobe v4l2loopback" >&2; exit 1; }
+    systemctl --user start "$unit" || { journalctl --user -u "$unit" -n 5 --no-pager >&2; exit 1; }
+    # Give it a moment, then say plainly whether frames are flowing.
+    for _ in 1 2 3 4 5 6 7 8; do sleep 0.5; active || break; done
+    active || { journalctl --user -u "$unit" -n 5 --no-pager >&2; echo "x13s-webcam: failed to start" >&2; exit 1; }
+    echo "x13s-webcam: on, pick \"x13s\" ($device) in your app; \`x13s-webcam off\` when done"
+    ;;
+  off|stop)
+    systemctl --user stop "$unit" && echo "x13s-webcam: off"
+    ;;
+  toggle)
+    if active; then "$0" off; else "$0" on; fi
+    ;;
+  status)
+    if active; then echo "on"; else echo "off"; exit 3; fi
+    ;;
+  *)
+    echo "usage: x13s-webcam on|off|toggle|status" >&2
+    exit 2
+    ;;
+esac

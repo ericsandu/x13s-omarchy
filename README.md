@@ -12,7 +12,7 @@ Everything ships as one pacman package that installs under `/usr/lib`, so `pacma
 | Bluetooth address | The controller registers unconfigured, with no address | A random address is generated once and kept. A boot hook writes it into the device tree so the first setup configures the controller; with no hook run, `x13s-btaddr@.service` sets it with `btmgmt` after boot (see below). `BT_ADDR` in the same file overrides it. |
 | Lid | s2idle hangs at entry on 7.3 | logind ignores the lid switch, so closing it only locks (Omarchy's lid binding) |
 | Camera | Works once per boot unless camss stays powered | tmpfiles rule holds `camss` runtime PM on |
-| Virtual webcam | Apps need a V4L2 device fed from libcamera | `/dev/video34` through v4l2loopback (`v4l2loopback-dkms`) |
+| Virtual webcam | Apps without PipeWire camera support need a V4L2 device | `/dev/video34` (v4l2loopback), fed from libcamera only while you run `x13s-webcam on`; software debayering keeps the CPU busy, so it is off by default |
 | Modem | The Foxconn X55 (`105b:e0c3`) needs the FCC unlock | link into ModemManager's `fcc-unlock.d` (needs `modemmanager`) |
 
 ## Addresses
@@ -25,6 +25,10 @@ To use your own, such as the ones Windows had, put them in `/etc/x13s-omarchy/ad
 WIFI_MAC=02:00:00:00:00:01
 BT_ADDR=02:00:00:00:00:02
 ```
+
+## Webcam
+
+PipeWire already offers the camera to apps that use it (browsers through the portal, for example). For apps that only read V4L2 (Zoom, Discord, OBS), `x13s-webcam on` starts a user service that feeds the camera into `/dev/video34`, shown as "x13s". `x13s-webcam off` stops it; `toggle` and `status` also work. Size and rate come from `/etc/x13s-omarchy/webcam.conf` (`WEBCAM_WIDTH`, `WEBCAM_HEIGHT`, `WEBCAM_FPS`); the default is 1280x720 at 30 fps. libcamera debayers on the CPU: about 13 % of one core at 720p and 26 % at 1080p on an X13s, which is why nothing runs until you ask.
 
 ## Install
 

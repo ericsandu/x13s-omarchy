@@ -1,0 +1,20 @@
+#!/bin/bash
+# Feeds the X13s camera into the v4l2loopback device. libcamera debayers in software on the
+# CPU (the camera has no hardware ISP path here), so this only runs while you want a webcam:
+# start it with `x13s-webcam on`, stop it with `x13s-webcam off`.
+# Size and rate come from the environment (see /etc/x13s-omarchy/webcam.conf).
+width=${WEBCAM_WIDTH:-1280}
+height=${WEBCAM_HEIGHT:-720}
+fps=${WEBCAM_FPS:-30}
+device=${WEBCAM_DEVICE:-/dev/video34}
+
+[[ -e $device ]] || { echo "x13s-webcam: $device is missing; is v4l2loopback loaded?" >&2; exit 1; }
+gst-inspect-1.0 v4l2sink >/dev/null 2>&1 || { echo "x13s-webcam: GStreamer has no v4l2sink; install gst-plugins-good" >&2; exit 1; }
+
+exec gst-launch-1.0 -q \
+  libcamerasrc \
+  ! "video/x-raw,width=$width,height=$height,framerate=$fps/1" \
+  ! queue max-size-buffers=4 leaky=downstream \
+  ! videoconvert \
+  ! video/x-raw,format=YUY2 \
+  ! v4l2sink device="$device" sync=false

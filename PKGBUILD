@@ -1,15 +1,15 @@
 # Maintainer: ericsandu
 pkgname=x13s-omarchy
-pkgver=1.0.3
+pkgver=1.1.0
 pkgrel=1
 pkgdesc='ThinkPad X13s (SC8280XP) machine fixes for Omarchy: pinned Wi-Fi/BT addresses, lid, camera, modem, virtual webcam'
 arch=('aarch64')
 url='https://github.com/ericsandu/x13s-omarchy'
 license=('MIT')
-depends=('systemd' 'bluez-utils' 'iproute2' 'dtc')
+depends=('systemd' 'bluez-utils' 'iproute2' 'dtc' 'gst-plugins-good' 'gst-plugin-libcamera')
 install=x13s-omarchy.install
 optdepends=('modemmanager: WWAN modem (ships the FCC unlock link for 105b:e0c3)'
-            'v4l2loopback-dkms: virtual webcam on /dev/video34')
+            'v4l2loopback-dkms: virtual webcam on /dev/video34 (x13s-webcam on|off)')
 conflicts=('x13s-omarchy-local')
 
 package() {
@@ -19,6 +19,10 @@ package() {
   install -Dm644 "$f/90-x13s-lid.conf" "$pkgdir/usr/lib/systemd/logind.conf.d/90-x13s-lid.conf"
   install -Dm644 "$f/x13s-camss.conf" "$pkgdir/usr/lib/tmpfiles.d/x13s-camss.conf"
   install -Dm644 "$f/x13s-v4l2loopback.conf" "$pkgdir/usr/lib/modprobe.d/x13s-v4l2loopback.conf"
+  install -Dm644 "$f/x13s-v4l2loopback.modules" "$pkgdir/usr/lib/modules-load.d/x13s-v4l2loopback.conf"
+  install -Dm644 "$f/x13s-webcam.service" "$pkgdir/usr/lib/systemd/user/x13s-webcam.service"
+  install -Dm755 "$f/x13s-webcam" "$pkgdir/usr/bin/x13s-webcam"
+  install -Dm755 "$f/webcam-pipeline" "$pkgdir/usr/lib/x13s-omarchy/webcam-pipeline"
   install -Dm755 "$f/set-wifi-mac" "$pkgdir/usr/lib/x13s-omarchy/set-wifi-mac"
   install -Dm755 "$f/set-bt-addr" "$pkgdir/usr/lib/x13s-omarchy/set-bt-addr"
   install -Dm644 "$f/addresses.sh" "$pkgdir/usr/lib/x13s-omarchy/addresses.sh"

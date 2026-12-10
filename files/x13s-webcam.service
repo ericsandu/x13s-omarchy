@@ -1,0 +1,11 @@
+[Unit]
+Description=X13s webcam bridge (libcamera to /dev/video34)
+ConditionPathExists=/dev/video34
+
+[Service]
+Type=exec
+EnvironmentFile=-/etc/x13s-omarchy/webcam.conf
+ExecStart=/usr/lib/x13s-omarchy/webcam-pipeline
+Restart=no
+# Keep it from competing with the foreground app.
+Nice=5

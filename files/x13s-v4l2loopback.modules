@@ -1,0 +1,2 @@
+# Loading the module costs nothing; the camera only runs while `x13s-webcam on` is active.
+v4l2loopback

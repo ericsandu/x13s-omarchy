@@ -1,6 +1,6 @@
 # Maintainer: ericsandu
 pkgname=x13s-omarchy
-pkgver=1.2.0
+pkgver=1.2.1
 pkgrel=1
 pkgdesc='ThinkPad X13s (SC8280XP) machine fixes for Omarchy: pinned Wi-Fi/BT addresses, lid, camera, modem, virtual webcam'
 arch=('aarch64')
@@ -8,6 +8,7 @@ url='https://github.com/ericsandu/x13s-omarchy'
 license=('MIT' 'GPL-2.0-only')
 depends=('systemd' 'bluez-utils' 'iproute2' 'dtc' 'gst-plugins-good' 'gst-plugin-libcamera' 'dkms' 'linux-omarchy-headers')
 install=x13s-omarchy.install
+backup=('etc/systemd/sleep.conf.d/omarchy-sleep-disabled.conf')
 optdepends=('modemmanager: WWAN modem (ships the FCC unlock link for 105b:e0c3)'
             'v4l2loopback-dkms: virtual webcam on /dev/video34 (x13s-webcam on|off)')
 conflicts=('x13s-omarchy-local')
@@ -17,6 +18,7 @@ package() {
   install -Dm644 "$f/90-x13s-addresses.rules" "$pkgdir/usr/lib/udev/rules.d/90-x13s-addresses.rules"
   install -Dm644 "$f/x13s-btaddr@.service" "$pkgdir/usr/lib/systemd/system/x13s-btaddr@.service"
   install -Dm644 "$f/90-x13s-lid.conf" "$pkgdir/usr/lib/systemd/logind.conf.d/90-x13s-lid.conf"
+  install -Dm644 "$f/omarchy-sleep-disabled.conf" "$pkgdir/etc/systemd/sleep.conf.d/omarchy-sleep-disabled.conf"
   install -Dm644 "$f/x13s-camss.conf" "$pkgdir/usr/lib/tmpfiles.d/x13s-camss.conf"
   install -Dm644 "$f/x13s-v4l2loopback.conf" "$pkgdir/usr/lib/modprobe.d/x13s-v4l2loopback.conf"
   install -Dm644 "$f/x13s-v4l2loopback.modules" "$pkgdir/usr/lib/modules-load.d/x13s-v4l2loopback.conf"

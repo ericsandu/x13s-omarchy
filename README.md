@@ -10,7 +10,7 @@ Everything ships as one pacman package that installs under `/usr/lib`, so `pacma
 |---|---|---|
 | Wi-Fi MAC | The WCN6855 has no OTP address, so the kernel picks a random MAC on every boot | The MAC the kernel picks on the first boot is kept and applied from then on (udev rule). `WIFI_MAC` in `/etc/x13s-omarchy/addresses.conf` overrides it. |
 | Bluetooth address | The controller registers unconfigured, with no address | A random address is generated once and kept. A boot hook writes it into the device tree so the first setup configures the controller; with no hook run, `x13s-btaddr@.service` sets it with `btmgmt` after boot (see below). `BT_ADDR` in the same file overrides it. |
-| Fn keys | The embedded controller is missing from linux-omarchy's tree and driver, so mic mute (Fn+F4), F7-F12, Fn+PrtSc and Fn+Esc emit nothing | `patch-dtb-ec` boot hook adds the EC node (enables `i2c8`, `embedded-controller@28`), and the `x13s-ec` DKMS module from the linux-x13s tree binds to it (`lenovo,thinkpad-x13s-ec`) |
+| Embedded controller | linux-omarchy has neither the EC node nor a driver, so mic mute (Fn+F4), F7-F12, Fn+PrtSc and Fn+Esc emit nothing and the power light stays steady in suspend | `patch-dtb-ec` boot hook adds the EC node (enables `i2c8`, interrupt on GPIO103, power-state line on GPIO176), and the `x13s-ec` DKMS module binds to it (`lenovo,thinkpad-x13s-ec`) |
 | Suspend | On 7.3 s2idle hangs or reboots on resume. The cause is the NVMe's PCIe link being powered down in system sleep (shown by the test below, not by a log line). With `power/wakeup` on the NVMe set to `disabled`, suspend hangs; with `enabled`, it resumes. The `qcom-pcie ... Timeout waiting for L2 entry!` line is not that evidence: it is logged for the Wi-Fi controller (`1c00000.pcie`) on every suspend, including ones that resume. The same host code is in the 7.0 tree, where suspend worked for the reporter; why it fails on 7.3 is not established (the DTS moved PERST#/WAKE# to the root-port nodes between the two) | udev rule enables `power/wakeup` on the NVMe, which makes the PCIe host keep that link up (a wakeup-enabled endpoint without PME from D3cold blocks the power-down); Wi-Fi and modem links still power down. The lid stays lock-only until lid wake-ups are tested |
 | Camera | Works once per boot unless camss stays powered | tmpfiles rule holds `camss` runtime PM on |
 | Virtual webcam | Apps without PipeWire camera support need a V4L2 device | `/dev/video34` (v4l2loopback), fed from libcamera only while you run `x13s-webcam on`; software debayering keeps the CPU busy, so it is off by default |
@@ -28,9 +28,11 @@ WIFI_MAC=02:00:00:00:00:01
 BT_ADDR=02:00:00:00:00:02
 ```
 
-## Fn keys
+## Fn keys, sleep light and keyboard backlight
 
-`dkms/x13s-ec` is the X13s part of Steev Klimaszewski's and Sebastian Reichel's ThinkPad EC driver from the linux-x13s 7.0 tree (GPL-2.0), built by DKMS for each installed kernel. The in-kernel `lenovo-thinkpad-t14s` driver only knows the T14s. It reports the keys as `KEY_MICMUTE` (Fn+F4, with the mute LED), `KEY_SWITCHVIDEOMODE` (F7), `KEY_RFKILL` (F8), `KEY_PHONE`, `KEY_SUSPEND`, `KEY_FAVORITES`, `KEY_SYSRQ` (Fn+PrtSc) and `KEY_FN_ESC`, and drives the keyboard backlight. After installing, run `sudo omarchy-boot-rebuild` and reboot; the module loads on its own once the node exists. A newer linux-omarchy that describes the EC itself is left alone by the hook.
+`dkms/x13s-ec` is [ironrobin's](https://codeberg.org/ironrobin/aarch64) X13s EC driver (v6 series, Alex Robinson, GPL-2.0), built by DKMS for each installed kernel. It tells the EC about system sleep (register `0x80` and GPIO176), so the power light breathes in suspend, and drives the keyboard backlight (Fn+Space is handled by the EC itself and only reported as a brightness change). This package adds an input device with the key map of the linux-x13s 7.0 driver: `KEY_MICMUTE` (Fn+F4), `KEY_SWITCHVIDEOMODE` (F7), `KEY_RFKILL` (F8), `KEY_PHONE` (F10), `KEY_SUSPEND` (F11), `KEY_FAVORITES` (F12), `KEY_SYSRQ` (Fn+PrtSc) and `KEY_FN_ESC`.
+
+Releases up to 1.3.3 described GPIO176 as the interrupt. The keys worked, but the interrupt fired continuously (about 88 per second) and the light never breathed. After installing or upgrading, run `sudo omarchy-boot-rebuild` and reboot; the hook rewrites the old node. A newer linux-omarchy that describes the EC itself is left alone by the hook; if it ships the upstream driver, which has no Fn keys, check which driver bound.
 
 ## Modem and sleep
 
@@ -91,7 +93,7 @@ sudo omarchy-boot-rebuild
 
 | Gap | Symptom | Where it is tracked |
 |---|---|---|
-| EC keys | F4 mic mute, F7 to F12 and the camera shutter do nothing: the EC driver has no X13s id or device-tree node | not filed yet |
+| EC | No Fn keys, sleep light or keyboard backlight without this package | [omacom/omarchy-pkgs#6664](https://github.com/omacom/omarchy-pkgs/issues/6664) |
 | s2idle | Suspend hangs at entry | [omacom/omarchy#18983](https://github.com/omacom/omarchy/issues/18983) |
 
 ## Conflicts

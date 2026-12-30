@@ -2,6 +2,7 @@ _hook=/etc/boot/hooks/pre.d/30-x13s-omarchy-dtb
 _hook_ec=/etc/boot/hooks/pre.d/31-x13s-omarchy-ec-dtb
 
 post_install() {
+  [ -d /run/systemd/system ] && systemctl reload systemd-logind || true
   # Omarchy runs the executables in this directory before it builds a boot image, so the
   # device tree is patched again after every kernel update.
   mkdir -p /etc/boot/hooks/pre.d
@@ -13,6 +14,8 @@ post_install() {
 }
 
 post_upgrade() {
+  # logind reads its drop-ins again on reload, so lid changes apply without a reboot.
+  [ -d /run/systemd/system ] && systemctl reload systemd-logind || true
   mkdir -p /etc/boot/hooks/pre.d
   ln -sfn /usr/lib/x13s-omarchy/patch-dtb "$_hook"
   ln -sfn /usr/lib/x13s-omarchy/patch-dtb-ec "$_hook_ec"
